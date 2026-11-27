@@ -1,0 +1,39 @@
+{
+  "name": "rehabmed-monitoring",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Monitoring Periode dan Kunjungan Pasien Rehabilitasi Medik (SPA)",
+  "scripts": {
+    "dev:api": "tsx watch server/index.ts",
+    "dev:web": "vite",
+    "dev": "node scripts/dev.mjs",
+    "seed": "tsx server/seed.ts",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "start": "tsx server/index.ts"
+  },
+  "dependencies": {
+    "@emotion/react": "^11.14.0",
+    "@emotion/styled": "^11.14.0",
+    "@hono/node-server": "^1.14.0",
+    "@mui/material": "^6.4.6",
+    "animejs": "^4.0.0",
+    "better-sqlite3": "^11.8.1",
+    "hono": "^4.7.4",
+    "lucide-react": "^0.475.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "sweetalert2": "^11.17.2"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.12",
+    "@types/node": "^20.17.19",
+    "@types/react": "^19.0.10",
+    "@types/react-dom": "^19.0.4",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.19.3",
+    "typescript": "^7.0.2",
+    "vite": "^6.2.0"
+  }
+}

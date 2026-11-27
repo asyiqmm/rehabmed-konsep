@@ -1,0 +1,146 @@
+:root {
+  --rm-bg: #f8fafb;
+  --rm-surface: #ffffff;
+  --rm-surface-muted: #f1f6f8;
+  --rm-border: #d5e1e6;
+  --rm-ink: #0f2936;
+  --rm-ink-muted: #47626f;
+  --rm-primary: #05668d;
+  --rm-teal: #028090;
+  --rm-verdigris: #00a896;
+  --rm-mint: #02c39a;
+  --rm-cream: #f0f3bd;
+  --rm-focus: #05668d;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--rm-bg);
+  color: var(--rm-ink);
+  font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 1400;
+  background: var(--rm-primary);
+  color: #ffffff;
+  padding: 10px 16px;
+  border-radius: 8px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.skip-link:focus {
+  left: 16px;
+  outline: 3px solid var(--rm-cream);
+  outline-offset: 2px;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* SweetAlert2 alignment with clinical tokens */
+.swal2-popup.rm-swal-popup {
+  border-radius: 14px;
+  border: 1px solid var(--rm-border);
+  color: var(--rm-ink);
+  font-family: inherit;
+  padding: 24px;
+}
+
+.swal2-title.rm-swal-title {
+  color: var(--rm-ink);
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.swal2-html-container.rm-swal-html {
+  color: var(--rm-ink-muted);
+  font-size: 0.94rem;
+  line-height: 1.55;
+}
+
+.swal2-actions.rm-swal-actions {
+  gap: 10px;
+}
+
+.rm-swal-confirm,
+.rm-swal-cancel {
+  border-radius: 8px;
+  padding: 10px 18px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  min-height: 40px;
+}
+
+.rm-swal-confirm {
+  background-color: var(--rm-primary);
+  color: #ffffff;
+}
+
+.rm-swal-confirm:hover {
+  background-color: #045272;
+}
+
+.rm-swal-confirm:focus-visible,
+.rm-swal-cancel:focus-visible {
+  outline: 3px solid var(--rm-primary);
+  outline-offset: 2px;
+}
+
+.rm-swal-cancel {
+  background-color: #ffffff;
+  color: var(--rm-ink);
+  border-color: var(--rm-border);
+}
+
+.rm-swal-cancel:hover {
+  background-color: var(--rm-surface-muted);
+}
+
+/* Print optimization for Report Modul */
+@media print {
+  .no-print,
+  .swal2-container {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff;
+    color: #000000;
+  }
+
+  .print-only-header {
+    display: block !important;
+  }
+}
+
+.print-only-header {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
