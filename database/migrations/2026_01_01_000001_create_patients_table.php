@@ -1,0 +1,3 @@
+<?php
+use Illuminate\Database\Migrations\Migration;use Illuminate\Database\Schema\Blueprint;use Illuminate\Support\Facades\Schema;
+return new class extends Migration {public function up():void{Schema::create('patients',function(Blueprint $t){$t->id();$t->string('medical_record_no',40)->unique();$t->char('nik',16)->nullable();$t->string('name',150);$t->date('birth_date')->nullable();$t->enum('gender',['L','P']);$t->string('phone',30)->nullable();$t->text('address')->nullable();$t->enum('insurance_type',['BPJS','UMUM','ASURANSI_LAIN'])->default('BPJS');$t->string('bpjs_card_no',40)->nullable();$t->timestamps();});}public function down():void{Schema::dropIfExists('patients');}};
