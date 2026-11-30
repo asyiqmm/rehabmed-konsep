@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Box, Button, Container, Popover, TextField, Typography } from '@mui/material';
-import { CalendarRange, RefreshCw } from 'lucide-react';
+import { Alert, Box, Button, Container, Popover, TextField, Typography } from '@mui/material';
+import { AlertOctagon, AlertTriangle, CalendarRange, RefreshCw } from 'lucide-react';
 import type {
   FlagLevel,
   FlagSummaryCounts,
@@ -18,12 +18,15 @@ import { confirmActionDialog, notifySuccessToast, showErrorDialog } from './util
 const EMPTY_SUMMARY: FlagSummaryCounts = {
   totalPatients: 0,
   overdue: 0,
+  overdueVisits: 0,
+  overdueDays: 0,
   cycle_limit: 0,
   mid_eval: 0,
   safe: 0,
+  weeklyWarningCount: 0,
   totalVisitsToday: 0,
   referenceDate: '',
-  availablePeriods: [1, 2],
+  availablePeriods: [1],
 };
 
 function addDaysIso(isoDate: string, delta: number): string {
@@ -63,7 +66,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [searchQuery]);
 
-  const fetchMonitoringData = useCallback(async () => {
+  const fetchMonitoringData = useCallback(async (forceRefresh = false) => {
     setLoading(true);
     try {
       const params = new URLSearchParams({
@@ -77,6 +80,9 @@ export default function App() {
         page: String(page),
         pageSize: String(pageSize),
       });
+      if (forceRefresh) {
+        params.set('refresh', '1');
+      }
 
       const reportParams = new URLSearchParams({
         q: debouncedQuery,
@@ -86,10 +92,15 @@ export default function App() {
         dateTo,
       });
 
-      const [listRes, reportRes] = await Promise.all([
-        fetch(`/api/patients?${params.toString()}`),
-        fetch(`/api/reports/flagging?${reportParams.toString()}`),
-      ]);
+      const [listRes, reportRes] = forceRefresh
+        ? [
+            await fetch(`${import.meta.env.BASE_URL}api/patients?${params.toString()}`),
+            await fetch(`${import.meta.env.BASE_URL}api/reports/flagging?${reportParams.toString()}`),
+          ]
+        : await Promise.all([
+            fetch(`${import.meta.env.BASE_URL}api/patients?${params.toString()}`),
+            fetch(`${import.meta.env.BASE_URL}api/reports/flagging?${reportParams.toString()}`),
+          ]);
 
       if (!listRes.ok || !reportRes.ok) {
         throw new Error(`HTTP ${listRes.status}/${reportRes.status}`);
@@ -130,7 +141,7 @@ export default function App() {
     setSelectedDetail(null);
 
     try {
-      const res = await fetch(`/api/patients/${encodeURIComponent(norm)}`);
+      const res = await fetch(`${import.meta.env.BASE_URL}api/patients/${encodeURIComponent(norm)}`);
       if (!res.ok) {
         throw new Error(`HTTP ${res.status}`);
       }
@@ -258,7 +269,7 @@ export default function App() {
       dateFrom,
       dateTo,
     });
-    window.location.href = `/api/reports/flagging.csv?${params.toString()}`;
+    window.location.href = `${import.meta.env.BASE_URL}api/reports/flagging.csv?${params.toString()}`;
     notifySuccessToast('Laporan CSV berhasil dibuat');
   }, [flaggedReportSubset.length, flagFilter, debouncedQuery, periodFilter, dateFrom, dateTo]);
 
@@ -316,7 +327,7 @@ export default function App() {
                 }}
               >
                 <img
-                  src="/logo-rsud-sidoarjo-barat.png"
+                  src={`${import.meta.env.BASE_URL}logo-rsud-sidoarjo-barat.png`}
                   alt="Logo RSUD Sidoarjo Barat"
                   width={42}
                   height={42}
@@ -328,7 +339,7 @@ export default function App() {
                   Monitoring Periode &amp; Kunjungan Rehabilitasi Medik
                 </Typography>
                 <Typography variant="body2" sx={{ color: '#47626f' }}>
-                  RSUD Sidoarjo Barat · Pemantauan tanpa login · 1 Periode (P) = 8 Kunjungan (K) atau 30 Hari Kalender
+                  RSUD Sidoarjo Barat · 1 Periode maks. 8x kunjungan (maks. 2x/minggu) atau 30 hari · 1 Siklus = Asesmen Awal s/d Akhir
                 </Typography>
               </Box>
             </Box>
@@ -356,7 +367,7 @@ export default function App() {
               <Button
                 variant="outlined"
                 onClick={() => {
-                  void fetchMonitoringData();
+                  void fetchMonitoringData(true);
                   notifySuccessToast('Data pemantauan diperbarui');
                 }}
                 startIcon={<RefreshCw size={15} aria-hidden="true" />}
@@ -390,10 +401,10 @@ export default function App() {
         }}
       >
         <Typography sx={{ fontWeight: 700, color: '#0f2936', mb: 0.5 }}>
-          Filter rentang tanggal siklus
+          Filter rentang tanggal periode
         </Typography>
         <Typography variant="body2" sx={{ color: '#47626f', mb: 1.75 }}>
-          Menampilkan siklus periode pasien yang berjalan pada rentang tanggal ini.
+          Menampilkan periode pasien yang berjalan pada rentang tanggal ini.
         </Typography>
         <Box sx={{ display: 'grid', gap: 1.5 }}>
           <TextField
@@ -441,7 +452,7 @@ export default function App() {
       >
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
           <img
-            src="/logo-rsud-sidoarjo-barat.png"
+            src={`${import.meta.env.BASE_URL}logo-rsud-sidoarjo-barat.png`}
             alt="Logo RSUD Sidoarjo Barat"
             width={52}
             height={52}
@@ -452,7 +463,7 @@ export default function App() {
               RSUD Sidoarjo Barat · Laporan Monitoring Periode &amp; Kunjungan Pasien Rehabilitasi Medik
             </Typography>
             <Typography variant="body2">
-              Aturan: 1 Periode = 8 Kunjungan atau 30 Hari Kalender · {dateRangeButtonLabel}
+              Ketentuan: 1 Periode maks. 8x kunjungan (maks. 2x/minggu) atau 30 hari · Re-Assessment 1 wajib di K4 · 1 Siklus = Asesmen Awal s/d Akhir · {dateRangeButtonLabel}
             </Typography>
           </Box>
         </Box>
@@ -464,6 +475,105 @@ export default function App() {
         maxWidth="xl"
         sx={{ py: { xs: 2.5, sm: 3.5 }, display: 'flex', flexDirection: 'column', gap: 3 }}
       >
+        {!loading &&
+          (summary.overdue > 0 ||
+            summary.cycle_limit > 0 ||
+            summary.mid_eval > 0 ||
+            summary.weeklyWarningCount > 0) && (
+            <Alert
+              severity={summary.overdue > 0 ? 'error' : 'warning'}
+              icon={
+                summary.overdue > 0 ? (
+                  <AlertOctagon size={20} color="#991b1b" aria-hidden="true" />
+                ) : (
+                  <AlertTriangle size={20} color="#92400e" aria-hidden="true" />
+                )
+              }
+              sx={{
+                borderRadius: '10px',
+                border: `1px solid ${summary.overdue > 0 ? '#fca5a5' : '#fcd34d'}`,
+                backgroundColor: summary.overdue > 0 ? '#fef2f2' : '#fffbeb',
+                color: '#0f2936',
+                alignItems: { xs: 'flex-start', md: 'center' },
+                '& .MuiAlert-message': { width: '100%' },
+              }}
+              action={
+                <Box className="no-print" sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+                  {summary.overdue > 0 && (
+                    <Button
+                      size="small"
+                      variant={flagFilter === 'overdue' ? 'contained' : 'outlined'}
+                      color="error"
+                      onClick={() => handleFlagFilterChange(flagFilter === 'overdue' ? 'all' : 'overdue')}
+                      sx={{ whiteSpace: 'nowrap', fontWeight: 700 }}
+                    >
+                      {flagFilter === 'overdue' ? 'Tampilkan semua' : `Lihat Overdue (${summary.overdue})`}
+                    </Button>
+                  )}
+                  {summary.cycle_limit > 0 && (
+                    <Button
+                      size="small"
+                      variant={flagFilter === 'cycle_limit' ? 'contained' : 'outlined'}
+                      onClick={() => handleFlagFilterChange(flagFilter === 'cycle_limit' ? 'all' : 'cycle_limit')}
+                      sx={{
+                        whiteSpace: 'nowrap',
+                        fontWeight: 700,
+                        borderColor: '#d97706',
+                        color: flagFilter === 'cycle_limit' ? '#ffffff' : '#92400e',
+                        backgroundColor: flagFilter === 'cycle_limit' ? '#b45309' : 'transparent',
+                      }}
+                    >
+                      {flagFilter === 'cycle_limit' ? 'Tampilkan semua' : `Perlu RA 2 (${summary.cycle_limit})`}
+                    </Button>
+                  )}
+                  {summary.mid_eval > 0 && (
+                    <Button
+                      size="small"
+                      variant={flagFilter === 'mid_eval' ? 'contained' : 'outlined'}
+                      onClick={() => handleFlagFilterChange(flagFilter === 'mid_eval' ? 'all' : 'mid_eval')}
+                      sx={{
+                        whiteSpace: 'nowrap',
+                        fontWeight: 700,
+                        borderColor: '#05668d',
+                        color: flagFilter === 'mid_eval' ? '#ffffff' : '#05668d',
+                        backgroundColor: flagFilter === 'mid_eval' ? '#05668d' : 'transparent',
+                      }}
+                    >
+                      {flagFilter === 'mid_eval' ? 'Tampilkan semua' : `Perlu RA 1 (${summary.mid_eval})`}
+                    </Button>
+                  )}
+                </Box>
+              }
+            >
+              <Typography sx={{ fontWeight: 750, fontSize: '0.92rem', color: summary.overdue > 0 ? '#991b1b' : '#92400e' }}>
+                Peringatan pemantauan periode aktif
+              </Typography>
+              <Typography variant="body2" sx={{ color: '#0f2936', mt: 0.25 }}>
+                {[
+                  summary.overdue > 0
+                    ? `${summary.overdue} pasien Overdue (${[
+                        summary.overdueVisits > 0 ? `${summary.overdueVisits} melewati 8x kunjungan` : '',
+                        summary.overdueDays > 0 ? `${summary.overdueDays} melewati batas waktu 30 hari` : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' & ')})`
+                    : '',
+                  summary.cycle_limit > 0
+                    ? `${summary.cycle_limit} pasien perlu Re-Assessment 2 (K8 / hari ke-30)`
+                    : '',
+                  summary.mid_eval > 0
+                    ? `${summary.mid_eval} pasien perlu Re-Assessment 1 (K4+ belum RA 1 / mendekati 30 hari)`
+                    : '',
+                  summary.weeklyWarningCount > 0
+                    ? `${summary.weeklyWarningCount} pasien melebihi batas 2x kunjungan per minggu`
+                    : '',
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </Typography>
+            </Alert>
+          )}
+
         <FlagSummaryStrip
           summary={summary}
           activeFilter={flagFilter}

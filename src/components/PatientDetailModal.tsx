@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import {
+  Alert,
   Box,
   Button,
   Chip,
@@ -19,9 +20,10 @@ import {
   TableRow,
   Typography,
 } from '@mui/material';
-import { CalendarDays, CheckCircle2, Info, X, XCircle } from 'lucide-react';
+import { AlertOctagon, AlertTriangle, CalendarDays, CheckCircle2, Info, X, XCircle } from 'lucide-react';
 import type { AttendanceStatus, PatientDetailResponse } from '../../shared/rules';
 import { formatDateId, formatLongDateId, prefersReducedMotion } from '../utils/format';
+import { CollapsibleSection } from './CollapsibleSection';
 import { FlagBadge } from './FlagBadge';
 
 interface PatientDetailModalProps {
@@ -43,7 +45,23 @@ function attendanceLabel(status: AttendanceStatus): {
   if (status === 'rescheduled') {
     return { label: 'Jadwal ulang', bg: '#f0f3bd', color: '#0f2936', border: '#c7cd74' };
   }
+  if (status === 'non_session') {
+    return { label: 'Non-sesi / Konsul', bg: '#f1f6f8', color: '#0f2936', border: '#d5e1e6' };
+  }
   return { label: 'Tidak hadir', bg: '#fef2f2', color: '#991b1b', border: '#fca5a5' };
+}
+
+function assessmentTagStyle(tag: string): { bg: string; color: string; border: string } {
+  if (tag === 'Asesmen Awal') {
+    return { bg: '#e0f2fe', color: '#075985', border: '#7dd3fc' };
+  }
+  if (tag === 'Re-Assessment 1') {
+    return { bg: '#f0f3bd', color: '#0f2936', border: '#c7cd74' };
+  }
+  if (tag === 'Re-Assessment 2') {
+    return { bg: '#fef3c7', color: '#92400e', border: '#fcd34d' };
+  }
+  return { bg: '#e6faf5', color: '#0f2936', border: '#02c39a' };
 }
 
 export function PatientDetailModal({
@@ -80,7 +98,7 @@ export function PatientDetailModal({
       open={open}
       onClose={onClose}
       fullWidth
-      maxWidth="lg"
+      maxWidth="xl"
       aria-labelledby="patient-detail-dialog-title"
     >
       <DialogTitle
@@ -92,7 +110,7 @@ export function PatientDetailModal({
           gap: 2,
           borderBottom: '1px solid #d5e1e6',
           backgroundColor: '#f8fafb',
-          py: 2,
+          py: 1.75,
           px: { xs: 2, sm: 3 },
         }}
       >
@@ -118,10 +136,14 @@ export function PatientDetailModal({
                 />
                 <FlagBadge
                   level={detail.summary.activeFlag.level}
-                  label={detail.summary.activeFlag.label}
+                  label={
+                    detail.summary.activeFlag.level === 'overdue'
+                      ? detail.summary.activeFlag.shortCode
+                      : detail.summary.activeFlag.label
+                  }
                 />
               </Box>
-              <Typography variant="body2" sx={{ color: '#47626f', mt: 0.5 }}>
+              <Typography variant="body2" sx={{ color: '#47626f', mt: 0.4 }}>
                 {detail.patient.gender === 'L' ? 'Laki-laki' : 'Perempuan'} · Penjamin {detail.patient.insuranceType} ·{' '}
                 {detail.patient.primaryDiagnosis}
               </Typography>
@@ -147,88 +169,107 @@ export function PatientDetailModal({
       <DialogContent sx={{ p: { xs: 2, sm: 3 }, backgroundColor: '#ffffff' }}>
         {loading || !detail ? (
           <Box sx={{ display: 'grid', gap: 2, pt: 1 }}>
-            <Skeleton variant="rounded" height={88} />
-            <Skeleton variant="rounded" height={220} />
+            <Skeleton variant="rounded" height={64} />
+            <Skeleton variant="rounded" height={240} />
           </Box>
         ) : (
-          <Box ref={bodyRef} sx={{ display: 'flex', flexDirection: 'column', gap: 2.5, pt: 1 }}>
-            {/* Ringkasan status siklus aktif */}
-            <Paper
-              data-modal-block
-              sx={{
-                p: 2,
-                backgroundColor: '#f8fafb',
-                display: 'grid',
-                gridTemplateColumns: { xs: '1fr', md: '1.3fr 1fr' },
-                gap: 2,
-                alignItems: 'center',
-              }}
-            >
-              <Box>
-                <Typography sx={{ fontSize: '0.8rem', fontWeight: 700, color: '#05668d' }}>
-                  Evaluasi aturan Periode {detail.summary.activePeriodNumber} (1P = 8K atau 30 Hari Kalender)
-                </Typography>
-                <Typography sx={{ fontWeight: 700, color: '#0f2936', mt: 0.35 }}>
-                  {detail.summary.activeFlag.trigger}
-                </Typography>
-                <Typography variant="body2" sx={{ color: '#47626f', mt: 0.4 }}>
-                  {detail.summary.activeFlag.recommendation}
-                </Typography>
-              </Box>
-
-              <Box
+          <Box ref={bodyRef} sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+            {/* Ringkasan super ringkas status aktif */}
+            {detail.summary.activeFlag.level !== 'safe' ? (
+              <Alert
+                data-modal-block
+                severity={detail.summary.activeFlag.level === 'overdue' ? 'error' : 'warning'}
+                icon={
+                  detail.summary.activeFlag.level === 'overdue' ? (
+                    <AlertOctagon size={18} color="#991b1b" aria-hidden="true" />
+                  ) : (
+                    <AlertTriangle size={18} color="#92400e" aria-hidden="true" />
+                  )
+                }
                 sx={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
-                  gap: 1.25,
+                  borderRadius: '9px',
+                  border: `1px solid ${detail.summary.activeFlag.level === 'overdue' ? '#fca5a5' : '#fcd34d'}`,
+                  backgroundColor: detail.summary.activeFlag.level === 'overdue' ? '#fef2f2' : '#fffbeb',
+                  color: '#0f2936',
+                  py: 0.75,
+                  '& .MuiAlert-message': { width: '100%' },
                 }}
               >
-                <Box sx={{ p: 1.25, borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #d5e1e6' }}>
-                  <Typography sx={{ fontSize: '0.72rem', color: '#47626f' }}>Total periode</Typography>
-                  <Typography className="tabular-nums" sx={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f2936' }}>
-                    P{detail.summary.totalPeriods}
-                  </Typography>
+                <Box
+                  sx={{
+                    display: 'flex',
+                    flexDirection: { xs: 'column', md: 'row' },
+                    justifyContent: 'space-between',
+                    alignItems: { xs: 'flex-start', md: 'center' },
+                    gap: 1,
+                  }}
+                >
+                  <Box>
+                    <Typography
+                      sx={{
+                        fontWeight: 750,
+                        fontSize: '0.88rem',
+                        color: detail.summary.activeFlag.level === 'overdue' ? '#991b1b' : '#92400e',
+                      }}
+                    >
+                      {detail.summary.activeFlag.trigger}
+                    </Typography>
+                    <Typography variant="body2" sx={{ color: '#0f2936' }}>
+                      {detail.summary.activeFlag.recommendation}
+                    </Typography>
+                  </Box>
+                  <Box className="tabular-nums" sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', flexShrink: 0 }}>
+                    <Chip size="small" label={`${detail.summary.totalCycles}S / ${detail.summary.totalPeriods}P`} sx={{ fontWeight: 700, backgroundColor: '#ffffff', border: '1px solid #d5e1e6' }} />
+                    <Chip size="small" label={`Hadir ${detail.summary.totalPresentVisits} K`} sx={{ fontWeight: 700, backgroundColor: '#ffffff', border: '1px solid #d5e1e6' }} />
+                    <Chip size="small" label={`Umur ${detail.summary.activeFlag.daysElapsed}/30 H`} sx={{ fontWeight: 700, backgroundColor: '#ffffff', border: '1px solid #d5e1e6' }} />
+                  </Box>
                 </Box>
-                <Box sx={{ p: 1.25, borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #d5e1e6' }}>
-                  <Typography sx={{ fontSize: '0.72rem', color: '#47626f' }}>Total hadir</Typography>
-                  <Typography className="tabular-nums" sx={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f2936' }}>
-                    {detail.summary.totalPresentVisits} K
-                  </Typography>
+              </Alert>
+            ) : (
+              <Paper
+                data-modal-block
+                sx={{
+                  px: 2,
+                  py: 1.25,
+                  backgroundColor: '#e6faf5',
+                  borderColor: '#02c39a',
+                  display: 'flex',
+                  flexDirection: { xs: 'column', md: 'row' },
+                  justifyContent: 'space-between',
+                  alignItems: { xs: 'flex-start', md: 'center' },
+                  gap: 1,
+                }}
+              >
+                <Typography sx={{ fontSize: '0.88rem', fontWeight: 650, color: '#0f2936' }}>
+                  {detail.summary.activeFlag.trigger}
+                </Typography>
+                <Box className="tabular-nums" sx={{ display: 'flex', gap: 0.75, flexWrap: 'wrap', flexShrink: 0 }}>
+                  <Chip size="small" label={`${detail.summary.totalCycles}S / ${detail.summary.totalPeriods}P`} sx={{ fontWeight: 700, backgroundColor: '#ffffff', border: '1px solid #d5e1e6' }} />
+                  <Chip size="small" label={`Hadir ${detail.summary.totalPresentVisits} K`} sx={{ fontWeight: 700, backgroundColor: '#ffffff', border: '1px solid #d5e1e6' }} />
+                  <Chip size="small" label={`Umur ${detail.summary.activeFlag.daysElapsed}/30 H`} sx={{ fontWeight: 700, backgroundColor: '#ffffff', border: '1px solid #d5e1e6' }} />
                 </Box>
-                <Box sx={{ p: 1.25, borderRadius: '8px', backgroundColor: '#ffffff', border: '1px solid #d5e1e6' }}>
-                  <Typography sx={{ fontSize: '0.72rem', color: '#47626f' }}>Umur siklus</Typography>
-                  <Typography className="tabular-nums" sx={{ fontSize: '1.15rem', fontWeight: 800, color: '#0f2936' }}>
-                    {detail.summary.activeFlag.daysElapsed} H
-                  </Typography>
-                </Box>
-              </Box>
-            </Paper>
+              </Paper>
+            )}
 
-            {/* Detail setiap siklus periode & jadwal kunjungannya */}
-            {detail.periods.map((period) => {
+            {/* Detail setiap periode (dropdown untuk periode lama, terbuka otomatis untuk periode terakhir) */}
+            {detail.periods.map((period, idx) => {
               const visitPct = Math.min(100, Math.round((period.presentCount / 8) * 100));
+              const periodTitle = `Periode ${period.periodNumber} · Siklus ${period.cycleNumber}${period.periodCode ? ` (${period.periodCode})` : ''}`;
+              const periodSubtitle = `${formatLongDateId(period.startDate)} s/d ${formatLongDateId(period.endDate)} · ${period.presentCount}/8 K · Hari ke-${period.flag.daysElapsed}/30`;
+
               return (
-                <Paper key={period.id} data-modal-block sx={{ overflow: 'hidden' }}>
-                  <Box
-                    sx={{
-                      p: 2,
-                      backgroundColor: '#f1f6f8',
-                      borderBottom: '1px solid #d5e1e6',
-                      display: 'flex',
-                      flexDirection: { xs: 'column', sm: 'row' },
-                      justifyContent: 'space-between',
-                      alignItems: { xs: 'flex-start', sm: 'center' },
-                      gap: 1.5,
-                    }}
-                  >
-                    <Box>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
-                        <Typography sx={{ fontWeight: 750, fontSize: '1rem', color: '#0f2936' }}>
-                          Periode ke-{period.periodNumber} (P{period.periodNumber})
-                        </Typography>
+                <Box key={period.id} data-modal-block>
+                  <CollapsibleSection
+                    id={`detail-periode-${period.id}`}
+                    title={periodTitle}
+                    subtitle={periodSubtitle}
+                    icon={<CalendarDays size={17} color="#028090" aria-hidden="true" />}
+                    defaultOpen={idx === 0}
+                    actions={
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, flexWrap: 'wrap' }}>
                         <Chip
                           size="small"
-                          label={period.status === 'active' ? 'Siklus aktif' : 'Siklus selesai'}
+                          label={period.status === 'active' ? 'Aktif' : 'Selesai'}
                           sx={{
                             backgroundColor: period.status === 'active' ? '#05668d' : '#ffffff',
                             color: period.status === 'active' ? '#ffffff' : '#0f2936',
@@ -236,47 +277,34 @@ export function PatientDetailModal({
                             fontWeight: 650,
                           }}
                         />
-                        <FlagBadge level={period.flag.level} label={period.flag.label} compact />
+                        <FlagBadge
+                          level={period.flag.level}
+                          label={period.flag.level === 'overdue' ? period.flag.shortCode : period.flag.label}
+                          compact
+                        />
+                        <Chip
+                          size="small"
+                          label={period.hasReassessment1 ? 'RA 1: Sudah' : 'RA 1: Belum'}
+                          sx={{
+                            backgroundColor: period.hasReassessment1 ? '#e6faf5' : '#ffffff',
+                            color: '#0f2936',
+                            border: `1px solid ${period.hasReassessment1 ? '#02c39a' : '#d5e1e6'}`,
+                            fontWeight: 600,
+                          }}
+                        />
+                        <Chip
+                          size="small"
+                          label={period.hasReassessment2 ? 'RA 2: Sudah' : 'RA 2: Belum'}
+                          sx={{
+                            backgroundColor: period.hasReassessment2 ? '#e6faf5' : '#ffffff',
+                            color: '#0f2936',
+                            border: `1px solid ${period.hasReassessment2 ? '#02c39a' : '#d5e1e6'}`,
+                            fontWeight: 600,
+                          }}
+                        />
                       </Box>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, mt: 0.6, color: '#47626f' }}>
-                        <CalendarDays size={14} aria-hidden="true" />
-                        <Typography variant="body2" className="tabular-nums">
-                          Siklus {formatLongDateId(period.startDate)} s/d {formatLongDateId(period.endDate)} (30 hari kalender)
-                        </Typography>
-                      </Box>
-                    </Box>
-
-                    <Box sx={{ minWidth: { xs: '100%', sm: 220 } }}>
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem', mb: 0.5 }}>
-                        <span className="tabular-nums" style={{ fontWeight: 700 }}>
-                          {period.presentCount} / 8 Kunjungan hadir
-                        </span>
-                        <span className="tabular-nums" style={{ color: '#47626f' }}>
-                          Hari ke-{period.flag.daysElapsed}/30
-                        </span>
-                      </Box>
-                      <LinearProgress
-                        variant="determinate"
-                        value={visitPct}
-                        sx={{
-                          height: 7,
-                          borderRadius: 99,
-                          backgroundColor: '#d5e1e6',
-                          '& .MuiLinearProgress-bar': {
-                            backgroundColor:
-                              period.flag.level === 'overdue'
-                                ? '#b91c1c'
-                                : period.flag.level === 'cycle_limit'
-                                  ? '#d97706'
-                                  : '#028090',
-                            borderRadius: 99,
-                          },
-                        }}
-                      />
-                    </Box>
-                  </Box>
-
-                  {period.notes && (
+                    }
+                  >
                     <Box
                       sx={{
                         px: 2,
@@ -284,95 +312,168 @@ export function PatientDetailModal({
                         borderBottom: '1px solid #d5e1e6',
                         backgroundColor: '#ffffff',
                         display: 'flex',
-                        alignItems: 'center',
-                        gap: 1,
+                        flexDirection: { xs: 'column', sm: 'row' },
+                        justifyContent: 'space-between',
+                        alignItems: { xs: 'flex-start', sm: 'center' },
+                        gap: 1.5,
                       }}
                     >
-                      <Info size={15} color="#05668d" aria-hidden="true" />
-                      <Typography variant="body2" sx={{ color: '#47626f' }}>
-                        {period.notes}
-                      </Typography>
-                    </Box>
-                  )}
-
-                  <TableContainer>
-                    <Table size="small" aria-label={`Detail kunjungan Periode ${period.periodNumber}`}>
-                      <TableHead>
-                        <TableRow>
-                          <TableCell sx={{ width: 52 }}>No</TableCell>
-                          <TableCell>Tgl Kunjungan</TableCell>
-                          <TableCell>Kunjungan ke</TableCell>
-                          <TableCell>No. Pendaftaran</TableCell>
-                          <TableCell>Status Hadir</TableCell>
-                          <TableCell>Tindakan / Terapi</TableCell>
-                          <TableCell>Terapis</TableCell>
-                        </TableRow>
-                      </TableHead>
-                      <TableBody>
-                        {period.visits.length === 0 ? (
-                          <TableRow>
-                            <TableCell colSpan={7} sx={{ py: 3, textAlign: 'center', color: '#47626f' }}>
-                              Belum ada jadwal kunjungan tercatat pada Periode {period.periodNumber}.
-                            </TableCell>
-                          </TableRow>
-                        ) : (
-                          period.visits.map((visit, vIdx) => {
-                            const att = attendanceLabel(visit.attendanceStatus);
-                            return (
-                              <TableRow key={visit.id}>
-                                <TableCell className="tabular-nums" sx={{ color: '#47626f' }}>
-                                  {vIdx + 1}
-                                </TableCell>
-                                <TableCell className="tabular-nums" sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
-                                  {formatDateId(visit.visitDate)}
-                                </TableCell>
-                                <TableCell className="tabular-nums" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
-                                  {visit.visitSequenceInPeriod !== null ? `K${visit.visitSequenceInPeriod}` : '-'}
-                                </TableCell>
-                                <TableCell className="tabular-nums" sx={{ whiteSpace: 'nowrap' }}>
-                                  <Box sx={{ fontWeight: 600 }}>{visit.registrationNo}</Box>
-                                  {visit.sepNo && (
-                                    <Typography sx={{ fontSize: '0.72rem', color: '#47626f' }}>
-                                      SEP {visit.sepNo}
-                                    </Typography>
-                                  )}
-                                </TableCell>
-                                <TableCell>
-                                  <Box
-                                    component="span"
-                                    sx={{
-                                      display: 'inline-flex',
-                                      alignItems: 'center',
-                                      gap: 0.5,
-                                      px: 1,
-                                      py: 0.35,
-                                      borderRadius: '999px',
-                                      fontSize: '0.75rem',
-                                      fontWeight: 650,
-                                      backgroundColor: att.bg,
-                                      color: att.color,
-                                      border: `1px solid ${att.border}`,
-                                      whiteSpace: 'nowrap',
-                                    }}
-                                  >
-                                    {visit.attendanceStatus === 'present' ? (
-                                      <CheckCircle2 size={13} aria-hidden="true" />
-                                    ) : (
-                                      <XCircle size={13} aria-hidden="true" />
-                                    )}
-                                    <span>{att.label}</span>
-                                  </Box>
-                                </TableCell>
-                                <TableCell sx={{ minWidth: 200 }}>{visit.therapySummary}</TableCell>
-                                <TableCell sx={{ whiteSpace: 'nowrap' }}>{visit.therapistName}</TableCell>
-                              </TableRow>
-                            );
-                          })
+                      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.35 }}>
+                        {period.notes && (
+                          <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
+                            <Info size={14} color="#05668d" aria-hidden="true" />
+                            <Typography variant="body2" sx={{ color: '#47626f' }}>
+                              {period.notes}
+                            </Typography>
+                          </Box>
                         )}
-                      </TableBody>
-                    </Table>
-                  </TableContainer>
-                </Paper>
+                        {period.weeklyLimitWarnings.length > 0 && (
+                          <Typography variant="body2" sx={{ color: '#92400e', fontWeight: 650 }}>
+                            Peringatan frekuensi (&gt; 2x/minggu): {period.weeklyLimitWarnings.join(', ')}
+                          </Typography>
+                        )}
+                      </Box>
+
+                      <Box sx={{ minWidth: { xs: '100%', sm: 220 } }}>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.78rem', mb: 0.4 }}>
+                          <span className="tabular-nums" style={{ fontWeight: 700 }}>
+                            {period.presentCount} / 8 Kunjungan
+                          </span>
+                          <span className="tabular-nums" style={{ color: '#47626f' }}>
+                            Hari ke-{period.flag.daysElapsed}/30
+                          </span>
+                        </Box>
+                        <LinearProgress
+                          variant="determinate"
+                          value={visitPct}
+                          sx={{
+                            height: 6,
+                            borderRadius: 99,
+                            backgroundColor: '#d5e1e6',
+                            '& .MuiLinearProgress-bar': {
+                              backgroundColor:
+                                period.flag.level === 'overdue'
+                                  ? '#b91c1c'
+                                  : period.flag.level === 'cycle_limit'
+                                    ? '#d97706'
+                                    : '#028090',
+                              borderRadius: 99,
+                            },
+                          }}
+                        />
+                      </Box>
+                    </Box>
+
+                    <TableContainer sx={{ overflowX: 'auto' }}>
+                      <Table size="small" aria-label={`Detail kunjungan Periode ${period.periodNumber}`}>
+                        <TableHead>
+                          <TableRow>
+                            <TableCell sx={{ width: 48 }}>No</TableCell>
+                            <TableCell>Tgl Kunjungan</TableCell>
+                            <TableCell>Kunjungan ke</TableCell>
+                            <TableCell>No. Pendaftaran</TableCell>
+                            <TableCell>Status Hadir</TableCell>
+                            <TableCell>Keterangan Asesmen</TableCell>
+                            <TableCell>Tindakan / Terapi</TableCell>
+                            <TableCell>Dokter</TableCell>
+                            <TableCell>Terapis</TableCell>
+                          </TableRow>
+                        </TableHead>
+                        <TableBody>
+                          {period.visits.length === 0 ? (
+                            <TableRow>
+                              <TableCell colSpan={9} sx={{ py: 3, textAlign: 'center', color: '#47626f' }}>
+                                Belum ada jadwal kunjungan tercatat pada Periode {period.periodNumber}.
+                              </TableCell>
+                            </TableRow>
+                          ) : (
+                            period.visits.map((visit, vIdx) => {
+                              const att = attendanceLabel(visit.attendanceStatus);
+                              return (
+                                <TableRow key={visit.id}>
+                                  <TableCell className="tabular-nums" sx={{ color: '#47626f' }}>
+                                    {vIdx + 1}
+                                  </TableCell>
+                                  <TableCell className="tabular-nums" sx={{ whiteSpace: 'nowrap', fontWeight: 600 }}>
+                                    {formatDateId(visit.visitDate)}
+                                  </TableCell>
+                                  <TableCell className="tabular-nums" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
+                                    {visit.visitSequenceInPeriod !== null ? `K${visit.visitSequenceInPeriod}` : '-'}
+                                  </TableCell>
+                                  <TableCell className="tabular-nums" sx={{ whiteSpace: 'nowrap' }}>
+                                    <Box sx={{ fontWeight: 600 }}>{visit.registrationNo}</Box>
+                                    {visit.sepNo && (
+                                      <Typography sx={{ fontSize: '0.72rem', color: '#47626f' }}>
+                                        SEP {visit.sepNo}
+                                      </Typography>
+                                    )}
+                                  </TableCell>
+                                  <TableCell>
+                                    <Box
+                                      component="span"
+                                      sx={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: 0.5,
+                                        px: 1,
+                                        py: 0.35,
+                                        borderRadius: '999px',
+                                        fontSize: '0.75rem',
+                                        fontWeight: 650,
+                                        backgroundColor: att.bg,
+                                        color: att.color,
+                                        border: `1px solid ${att.border}`,
+                                        whiteSpace: 'nowrap',
+                                      }}
+                                    >
+                                      {visit.attendanceStatus === 'present' ? (
+                                        <CheckCircle2 size={13} aria-hidden="true" />
+                                      ) : (
+                                        <XCircle size={13} aria-hidden="true" />
+                                      )}
+                                      <span>{att.label}</span>
+                                    </Box>
+                                  </TableCell>
+                                  <TableCell sx={{ minWidth: 150 }}>
+                                    {visit.assessmentTags.length === 0 ? (
+                                      <Typography variant="body2" sx={{ color: '#47626f' }}>
+                                        -
+                                      </Typography>
+                                    ) : (
+                                      <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                                        {visit.assessmentTags.map((tag) => {
+                                          const style = assessmentTagStyle(tag);
+                                          return (
+                                            <Chip
+                                              key={tag}
+                                              size="small"
+                                              label={tag}
+                                              sx={{
+                                                backgroundColor: style.bg,
+                                                color: style.color,
+                                                border: `1px solid ${style.border}`,
+                                                fontWeight: 700,
+                                                fontSize: '0.72rem',
+                                                height: 24,
+                                              }}
+                                            />
+                                          );
+                                        })}
+                                      </Box>
+                                    )}
+                                  </TableCell>
+                                  <TableCell sx={{ minWidth: 200 }}>{visit.therapySummary}</TableCell>
+                                  <TableCell sx={{ minWidth: 160 }}>{visit.doctorName}</TableCell>
+                                  <TableCell sx={{ minWidth: 160 }}>{visit.therapistName}</TableCell>
+                                </TableRow>
+                              );
+                            })
+                          )}
+                        </TableBody>
+                      </Table>
+                    </TableContainer>
+                  </CollapsibleSection>
+                </Box>
               );
             })}
           </Box>
@@ -382,7 +483,7 @@ export function PatientDetailModal({
       <DialogActions
         sx={{
           px: { xs: 2, sm: 3 },
-          py: 1.75,
+          py: 1.5,
           borderTop: '1px solid #d5e1e6',
           backgroundColor: '#f8fafb',
         }}

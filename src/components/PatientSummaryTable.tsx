@@ -109,7 +109,7 @@ export function PatientSummaryTable({
               Ringkasan pasien (NORM)
             </Typography>
             <Typography variant="body2" sx={{ color: '#47626f', mt: 0.4 }}>
-              Menampilkan periode aktif atau terakhir per pasien. Pilih baris pasien untuk melihat detail jadwal kunjungan.
+              Menampilkan periode aktif atau terakhir per pasien. Pilih baris untuk melihat riwayat siklus, status Re-Assessment, dan jadwal kunjungan.
             </Typography>
           </Box>
 
@@ -187,10 +187,10 @@ export function PatientSummaryTable({
               onChange={(e) => onFlagFilterChange(e.target.value as FlagLevel | 'all')}
             >
               <MenuItem value="all">Semua status</MenuItem>
-              <MenuItem value="overdue">Overdue (&gt; 8 K / &gt; 30 H)</MenuItem>
-              <MenuItem value="cycle_limit">Batas Siklus (K8 / H30)</MenuItem>
-              <MenuItem value="mid_eval">Evaluasi Tengah (K4 s/d K7 / H25 s/d H29)</MenuItem>
-              <MenuItem value="safe">Aman (K1 s/d K3)</MenuItem>
+              <MenuItem value="overdue">Overdue (&gt; 8x K / &gt; 30 hari)</MenuItem>
+              <MenuItem value="cycle_limit">Perlu Re-Assessment 2 (K8 / H30 belum RA 2)</MenuItem>
+              <MenuItem value="mid_eval">Perlu Re-Assessment 1 (K4–K7 belum RA 1 / H25–H29)</MenuItem>
+              <MenuItem value="safe">Aman (K1–K3 normal, K4+ RA 1, 8K+RA 2 &le; 30H)</MenuItem>
             </Select>
           </FormControl>
         </Box>
@@ -307,7 +307,7 @@ export function PatientSummaryTable({
 
                 return (
                   <TableRow
-                    key={row.patientId}
+                    key={row.periodId ?? `${row.patientId}-${row.periodeKe}-${row.tglAwal}`}
                     hover
                     onClick={() => onOpenDetail(row.norm)}
                     sx={{
@@ -360,8 +360,12 @@ export function PatientSummaryTable({
                         }}
                       />
                     </TableCell>
-                    <TableCell className="tabular-nums" sx={{ fontWeight: 700, whiteSpace: 'nowrap' }}>
-                      P{row.periodeKe}
+                    <TableCell className="tabular-nums" sx={{ whiteSpace: 'nowrap' }}>
+                      <Box sx={{ fontWeight: 700 }}>Periode {row.periodeKe}</Box>
+                      <Typography sx={{ fontSize: '0.73rem', color: '#47626f' }}>
+                        Siklus {row.cycleNumber}
+                        {row.periodCode ? ` · ${row.periodCode}` : ''}
+                      </Typography>
                     </TableCell>
                     <TableCell className="tabular-nums" sx={{ whiteSpace: 'nowrap' }}>
                       {formatDateId(row.tglAwal)}
@@ -373,7 +377,16 @@ export function PatientSummaryTable({
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <FlagBadge level={row.flag.level} label={row.flag.label} compact />
+                      <FlagBadge
+                        level={row.flag.level}
+                        label={row.flag.level === 'overdue' ? row.flag.shortCode : row.flag.label}
+                        compact
+                      />
+                      {row.weeklyLimitWarnings.length > 0 && (
+                        <Typography sx={{ fontSize: '0.72rem', color: '#92400e', fontWeight: 650, mt: 0.4 }}>
+                          Peringatan: melebihi 2x/minggu
+                        </Typography>
+                      )}
                     </TableCell>
                     <TableCell align="right" className="no-print">
                       <Button

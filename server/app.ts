@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { serveStatic } from '@hono/node-server/serve-static';
 import { Hono } from 'hono';
-import { seedDatabase } from './seed.js';
+import { pingDatabase } from './mysql.js';
 import {
   buildFlaggingCsv,
   getFlaggingReportRows,
@@ -41,16 +41,31 @@ function parseIsoDate(raw: string | undefined): string {
   return /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : '';
 }
 
-export function createApp(): Hono {
-  seedDatabase(false);
+function handleDbError(c: { json: (body: unknown, status?: 503) => Response }, err: unknown): Response {
+  const msg = err instanceof Error ? err.message : 'Unknown database error';
+  console.error('[RehabMed DB Error]', msg);
+  return c.json(
+    {
+      error: 'Koneksi database SIMRS gagal',
+      message: 'Tidak dapat mengambil data monitoring dari server MySQL saat ini.',
+    },
+    503
+  );
+}
 
+export function createApp(): Hono {
   const app = new Hono();
 
-  app.get('/api/health', (c) => {
-    return c.json({ ok: true, engine: 'sqlite', mode: 'read-only-monitoring' });
+  app.get('/api/health', async (c) => {
+    try {
+      await pingDatabase();
+      return c.json({ ok: true, engine: 'mysql', mode: 'read-only-monitoring' });
+    } catch (err) {
+      return handleDbError(c, err);
+    }
   });
 
-  app.get('/api/patients', (c) => {
+  app.get('/api/patients', async (c) => {
     const search = c.req.query('q') ?? '';
     const flag = parseFlag(c.req.query('flag'));
     const period = parsePeriod(c.req.query('period'));
@@ -60,68 +75,88 @@ export function createApp(): Hono {
     const sortDir: SortDirection = c.req.query('sortDir') === 'desc' ? 'desc' : 'asc';
     const page = Number.parseInt(c.req.query('page') ?? '1', 10) || 1;
     const pageSize = Number.parseInt(c.req.query('pageSize') ?? '15', 10) || 15;
+    const forceRefresh = c.req.query('refresh') === '1';
 
-    const result = listPatientsSummary({
-      search,
-      flag,
-      period,
-      dateFrom,
-      dateTo,
-      sortBy,
-      sortDir,
-      page,
-      pageSize,
-    });
+    try {
+      const result = await listPatientsSummary({
+        search,
+        flag,
+        period,
+        dateFrom,
+        dateTo,
+        sortBy,
+        sortDir,
+        page,
+        pageSize,
+        forceRefresh,
+      });
 
-    return c.json(result);
-  });
-
-  app.get('/api/patients/:norm', (c) => {
-    const norm = decodeURIComponent(c.req.param('norm'));
-    const detail = getPatientDetailByNorm(norm);
-    if (!detail) {
-      return c.json(
-        {
-          error: 'Data pasien tidak ditemukan',
-          message: `NORM ${norm} tidak terdaftar pada database monitoring saat ini.`,
-        },
-        404
-      );
+      return c.json(result);
+    } catch (err) {
+      return handleDbError(c, err);
     }
-    return c.json(detail);
   });
 
-  app.get('/api/reports/flagging', (c) => {
+  app.get('/api/patients/:norm', async (c) => {
+    const norm = decodeURIComponent(c.req.param('norm'));
+    try {
+      const detail = await getPatientDetailByNorm(norm);
+      if (!detail) {
+        return c.json(
+          {
+            error: 'Data pasien tidak ditemukan',
+            message: `NORM ${norm} tidak terdaftar pada monitoring rehabilitasi medik.`,
+          },
+          404
+        );
+      }
+      return c.json(detail);
+    } catch (err) {
+      return handleDbError(c, err);
+    }
+  });
+
+  app.get('/api/reports/flagging', async (c) => {
     const search = c.req.query('q') ?? '';
     const flag = parseFlag(c.req.query('flag'));
     const period = parsePeriod(c.req.query('period'));
     const dateFrom = parseIsoDate(c.req.query('dateFrom'));
     const dateTo = parseIsoDate(c.req.query('dateTo'));
-    const data = getFlaggingReportRows({ search, flag, period, dateFrom, dateTo });
-    return c.json({
-      rules: FLAG_RULES_MATRIX,
-      summary: data.summary,
-      rows: data.rows,
-    });
+    const forceRefresh = c.req.query('refresh') === '1';
+    try {
+      const data = await getFlaggingReportRows({ search, flag, period, dateFrom, dateTo, forceRefresh });
+      return c.json({
+        rules: FLAG_RULES_MATRIX,
+        summary: data.summary,
+        rows: data.rows,
+      });
+    } catch (err) {
+      return handleDbError(c, err);
+    }
   });
 
-  app.get('/api/reports/flagging.csv', (c) => {
+  app.get('/api/reports/flagging.csv', async (c) => {
     const search = c.req.query('q') ?? '';
     const flag = parseFlag(c.req.query('flag'));
     const period = parsePeriod(c.req.query('period'));
     const dateFrom = parseIsoDate(c.req.query('dateFrom'));
     const dateTo = parseIsoDate(c.req.query('dateTo'));
-    const data = getFlaggingReportRows({ search, flag, period, dateFrom, dateTo });
-    const csv = buildFlaggingCsv(data.rows);
-    const stamp = data.summary.referenceDate;
+    const forceRefresh = c.req.query('refresh') === '1';
+    try {
+      const data = await getFlaggingReportRows({ search, flag, period, dateFrom, dateTo, forceRefresh });
+      const csv = buildFlaggingCsv(data.rows);
+      const stamp = data.summary.referenceDate;
 
-    return new Response(csv, {
-      status: 200,
-      headers: {
-        'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="laporan-flagging-rehabmed-${stamp}.csv"`,
-      },
-    });
+      return new Response(csv, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/csv; charset=utf-8',
+          'Content-Disposition': `attachment; filename="laporan-flagging-rehabmed-${stamp}.csv"`,
+        },
+      });
+    } catch (err) {
+      return handleDbError(c, err);
+    }
   });
 
   const distDir = path.resolve(process.cwd(), 'dist');

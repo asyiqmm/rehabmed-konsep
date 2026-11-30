@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { Box, ButtonBase, Paper, Typography } from '@mui/material';
-import { AlertOctagon, AlertTriangle, CheckCircle2, Clock, Users } from 'lucide-react';
+import { Activity, AlertOctagon, AlertTriangle, CheckCircle2, Clock, Users } from 'lucide-react';
 import type { FlagLevel, FlagSummaryCounts } from '../../shared/rules';
 import { prefersReducedMotion } from '../utils/format';
+import { CollapsibleSection } from './CollapsibleSection';
 
 interface FlagSummaryStripProps {
   summary: FlagSummaryCounts;
@@ -39,16 +40,26 @@ export function FlagSummaryStrip({
   }, []);
 
   const urgentCount = summary.overdue + summary.cycle_limit;
+  const compactSummary = `Total ${summary.totalPatients} pasien · Overdue ${summary.overdue} · Perlu RA 2: ${summary.cycle_limit} · Perlu RA 1: ${summary.mid_eval} · Aman ${summary.safe} · ${summary.totalVisitsToday} kunjungan hari ini`;
 
   return (
-    <Box
-      ref={stripRef}
-      sx={{
-        display: 'grid',
-        gridTemplateColumns: { xs: '1fr', md: '1.35fr 1fr' },
-        gap: 2,
-      }}
+    <CollapsibleSection
+      id="ringkasan-status"
+      title="Ringkasan Status"
+      subtitle={compactSummary}
+      icon={<Activity size={18} color="#028090" aria-hidden="true" />}
+      defaultOpen={false}
     >
+      <Box
+        ref={stripRef}
+        sx={{
+          p: { xs: 2, sm: 2.5 },
+          backgroundColor: '#f8fafb',
+          display: 'grid',
+          gridTemplateColumns: { xs: '1fr', md: '1.35fr 1fr' },
+          gap: 2,
+        }}
+      >
       {/* Lead block: Prioritas tindak lanjut siklus (memecah simetri kartu seragam) */}
       <Paper
         data-anim-card
@@ -67,7 +78,7 @@ export function FlagSummaryStrip({
               variant="body2"
               sx={{ color: '#05668d', fontWeight: 700, mb: 0.5 }}
             >
-              Prioritas tindak lanjut siklus
+              Prioritas tindak lanjut periode
             </Typography>
             <Box sx={{ display: 'flex', alignItems: 'baseline', gap: 1.25, flexWrap: 'wrap' }}>
               <Typography
@@ -78,7 +89,7 @@ export function FlagSummaryStrip({
                 {urgentCount}
               </Typography>
               <Typography variant="body2" sx={{ color: '#47626f' }}>
-                pasien mencapai atau melewati batas 8 kunjungan / 30 hari kalender
+                pasien melewati batas 8x kunjungan / 30 hari atau perlu Re-Assessment 2
               </Typography>
             </Box>
           </Box>
@@ -139,7 +150,7 @@ export function FlagSummaryStrip({
                   Overdue
                 </Typography>
                 <Typography sx={{ fontSize: '0.75rem', color: '#7f1d1d' }}>
-                  &gt; 8 kunjungan atau &gt; 30 hari
+                  &gt; 8x kunjungan atau &gt; 30 hari
                 </Typography>
               </Box>
             </Box>
@@ -170,10 +181,10 @@ export function FlagSummaryStrip({
               <AlertTriangle size={18} color="#92400e" aria-hidden="true" />
               <Box>
                 <Typography sx={{ fontSize: '0.85rem', fontWeight: 700, color: '#92400e', lineHeight: 1.2 }}>
-                  Batas Siklus
+                  Perlu Re-Assessment 2
                 </Typography>
                 <Typography sx={{ fontSize: '0.75rem', color: '#78350f' }}>
-                  Kunjungan ke-8 atau hari ke-30
+                  K8 atau hari ke-30 belum RA 2
                 </Typography>
               </Box>
             </Box>
@@ -198,7 +209,7 @@ export function FlagSummaryStrip({
       >
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 1 }}>
           <Typography variant="body2" sx={{ color: '#47626f', fontWeight: 700 }}>
-            Pemantauan siklus berjalan
+            Pemantauan periode berjalan
           </Typography>
           <Typography variant="body2" className="tabular-nums" sx={{ color: '#05668d', fontWeight: 650 }}>
             {summary.totalVisitsToday} kunjungan hari ini
@@ -227,10 +238,10 @@ export function FlagSummaryStrip({
             <Clock size={18} color="#0f2936" aria-hidden="true" />
             <Box>
               <Typography sx={{ fontSize: '0.85rem', fontWeight: 700, color: '#0f2936', lineHeight: 1.2 }}>
-                Evaluasi Tengah
+                Perlu Re-Assessment 1
               </Typography>
               <Typography sx={{ fontSize: '0.75rem', color: '#05668d', fontWeight: 600 }}>
-                K4 s/d K7 atau hari ke-25 s/d ke-29
+                K4–K7 belum RA 1 atau hari ke-25 s/d 29
               </Typography>
             </Box>
           </Box>
@@ -264,7 +275,7 @@ export function FlagSummaryStrip({
                 Aman
               </Typography>
               <Typography sx={{ fontSize: '0.75rem', color: '#0f2936' }}>
-                K1 s/d K3 dan di bawah 25 hari kalender
+                K1–K3 normal, K4+ sudah RA 1, atau 8K+RA 2 &le; 30 hari
               </Typography>
             </Box>
           </Box>
@@ -273,6 +284,7 @@ export function FlagSummaryStrip({
           </Typography>
         </ButtonBase>
       </Paper>
-    </Box>
+      </Box>
+    </CollapsibleSection>
   );
 }
